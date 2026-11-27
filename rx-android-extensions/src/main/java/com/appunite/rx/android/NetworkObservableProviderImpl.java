@@ -31,8 +31,8 @@ import javax.annotation.Nonnull;
 
 import rx.Observable;
 import rx.Subscriber;
-import rx.functions.Action1;
-import rx.observers.Subscribers;
+import rx.functions.Action0;
+import rx.subscriptions.Subscriptions;
 
 import static com.appunite.rx.internal.Preconditions.checkNotNull;
 
@@ -57,9 +57,13 @@ public class NetworkObservableProviderImpl implements NetworkObservableProvider 
                         final BroadcastReceiver receiver = new NetworkBroadcastReceiver(subscriber);
                         context.registerReceiver(receiver, filter);
 
-                        subscriber.add(Subscribers.create(new Action1<Object>() {
+                        // Subscriptions.create runs the action on unsubscribe. The previous
+                        // Subscribers.create(Action1) only ran it on onNext, which never happens,
+                        // so every refCount reconnect leaked a receiver until Android's
+                        // 1000-receivers-per-process limit crashed the app.
+                        subscriber.add(Subscriptions.create(new Action0() {
                             @Override
-                            public void call(final Object o) {
+                            public void call() {
                                 context.unregisterReceiver(receiver);
                             }
                         }));
